@@ -1,0 +1,7 @@
+# Only allow project source and documentation
+*
+!.gitignore
+!README.md
+!MailAudit-0.5.py
+!Start-MailAudit.sh
+!test_recovery.py
