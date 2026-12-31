@@ -1,0 +1,246 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>MailAudit · Review</title><meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui;background:#f4f6f4;color:#183b37;margin:0}main{width:min(1420px,94%);margin:26px auto}
+nav,header,.row,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
+h1{font:600 34px/1.15 system-ui;letter-spacing:-1px;margin:22px 0 8px}p{margin:6px 0 14px;color:#46625e}
+header{padding-bottom:15px;border-bottom:1px solid #cbd9d3}header b{letter-spacing:2px}small,label{font-size:13px;color:#456661}
+strong{display:block;font-size:26px}article{background:white;padding:16px 20px;flex:1;min-width:160px;border:1px solid #dae3df;border-radius:14px}
+article:last-child{background:#173d39;color:white}section{margin:18px 0}
+button,select,input{padding:9px 11px;font:inherit;color:inherit;background:white;border:1px solid #c0d1ca;border-radius:8px;max-width:100%}
+label select,label input{display:block;font-size:15px;margin-top:4px;width:100%}button{cursor:pointer}button:hover{background:#e1f2ed}button:disabled{opacity:.45;cursor:default}
+.on,#save{background:#096555;color:white;border-color:#096555}nav{margin:14px 0}#tools{align-items:end}#tools label:first-child{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse;background:white;text-align:left;font-size:14px}th,td{padding:13px;border-bottom:1px solid #dce6e0;overflow-wrap:anywhere}th{background:#dceae4;white-space:nowrap}
+td:first-child{min-width:185px;max-width:380px}td:nth-child(2){min-width:190px;max-width:420px}td:nth-child(n+3){white-space:nowrap}tr:hover{background:#f0faf5}
+.wrap{overflow:auto;border-radius:10px;margin:12px 0}dialog{width:min(940px,96%);max-height:92vh;border:0;border-radius:16px;color:inherit;padding:22px}dialog::backdrop{background:#10282199}
+h2{overflow-wrap:anywhere;font-size:21px;margin:0}.pill{background:#d7eee4;padding:6px 12px;border-radius:24px;font-weight:600;font-size:13px}
+#notice{font-weight:600;color:#086352}#examples{max-height:42vh;overflow:auto}#examples td:nth-child(3){min-width:220px;white-space:normal}#examples td:first-child{min-width:36px}
+th button{font-weight:650;border:0;background:transparent;padding:0}
+#body button{padding:7px;margin:2px;font-size:13px}#body td:last-child{white-space:normal;min-width:170px}
+#exclusions{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:6px}
+#exclusions span{background:white;border:1px solid #dbe6de;padding:8px 14px;border-radius:9px}
+details{padding:10px 0}summary{cursor:pointer;font-weight:bold}
+#hide{display:inline;width:auto;vertical-align:middle;accent-color:#096555}
+#examplebody small{display:block;overflow-wrap:anywhere}
+</style>
+<main><header><b>MAILAUDIT　 /　 REVIEW</b><span id=account></span><span class=pill>Offline · Draft only</span></header>
+<h1>Mailbox review</h1><p id=info>Loading the local snapshot…</p>
+<section id=stats></section>
+<article><b>Review queues</b>　<small>Separate drafts · No Gmail changes</small>
+<nav><button id=regular class=on>Standard</button><button id=subscribed>SUBSCRIBED files</button>
+<label><input type=checkbox id=optIn style="display:inline;width:auto"> Enable Inbox exception</label>
+<button id=inbox disabled>Inbox files</button></nav>
+<div id=laneInfo></div><p id=inventory></p>
+<small>One queue per message. SUBSCRIBED takes priority over Inbox. A protected label anywhere in the conversation overrides both. Attachments are inferred from the scan. File drafts stay local and are skipped by the Trash command.</small></article>
+<nav><label>Gmail importance<select id=scope>
+<option value=include>Include in review</option><option value=only>Only Important threads</option><option value=exclude>Exclude Important threads</option></select></label>
+<div><b id=delta></b><br><small>Applies within this queue. Other protections remain active.</small></div></nav>
+<details><summary>What is excluded?</summary><p>Each message counts once, under its first applicable protection. A conversation can have several flags.</p><p id=exclusions></p>
+<p>Non-file protections take priority. Other replies in a file thread stay out of the review queues. Detection can miss attachments and personal correspondence. Only metadata is available. No backup or body has been verified.</p></details>
+<details><summary id=locktitle>Never-delete senders</summary>
+<p>Exact addresses protect every conversation they appear in as a sender. Existing drafts are suspended until protection is removed. Protections also apply to the optional Trash command.</p>
+<nav><input id=address type=email placeholder="Sender in this report" aria-label="Sender to protect"><button id=add>Protect address</button></nav><div id=locks></div></details>
+<nav><button id=senders class=on>Senders</button><button id=domains>Domains</button><button id=groups>Subject groups</button><button id=planned>Draft decisions</button><label><input id=hide type=checkbox checked> Hide reviewed</label><button id=undo disabled>Undo</button><span id=notice role=status></span></nav>
+<nav id=tools>
+<label>Search<input type=search id=query placeholder="Sender, subject or label"></label>
+<label>Label<select id=label><option value="">All custom labels</option></select></label>
+<label>Age<select id=age><option value=0>All dates</option><option value=6>Over 6 months</option><option value=12>Over 1 year</option><option value=36>Over 3 years</option><option value=60>Over 5 years</option></select></label>
+<label>List headers<select id=signal><option value=all>Either</option><option value=yes>Present</option><option value=no>Absent</option></select></label>
+<label>Local suggestion<select id=ai><option value="">All</option><option>Keep</option><option>Archive</option><option>Archive-- Unsure</option><option>Delete candidate</option></select></label>
+<label>Minimum<select id=min><option value=2>2 messages</option><option value=1>1 message</option><option value=10>10 messages</option><option value=50>50 messages</option></select></label>
+<button id=reset>Reset</button></nav>
+<button id=batch disabled>Review checked senders</button> <small>Checks include all matches across pages. Changing filters clears checks.</small>
+<div class=row><span id=count></span><div><button id=prev>Previous</button> <button id=next>Next</button></div></div>
+<div class=wrap><table><thead><tr><th><button id=senderSort>Sender</button></th><th id=subject>Subject pattern</th><th><button id=numSort>Messages</button></th><th><button id=inboxSort>Inbox</button></th><th><button id=sizeSort>Size ≈</button></th><th><button id=dateSort>Latest</button></th><th><button id=draftSort>Draft</button></th><th>Review</th></tr></thead><tbody id=body></tbody></table></div>
+<p>Domains match the full address suffix after @. Subdomains remain separate. Sender rankings cover reviewable mail only. Counts reflect the current filters. Date and long number substitutions can group unrelated messages. Archive keeps mail in Gmail and frees no storage. Delete estimates use whole-message sizes and may differ from storage savings.</p>
+</main>
+<dialog id=detail><div class=row><h2 id=who></h2><button id=close>Close</button></div><p id=pattern></p>
+<div class=row><span id=range></span><div><button id=back>Previous</button> <button id=forward>Next</button></div></div>
+<div class=wrap id=examples><table><thead><tr><th>Use</th><th>Date · UTC</th><th>Original subject</th><th>Size ≈</th><th>Draft</th></tr></thead><tbody id=examplebody></tbody></table></div>
+<nav><button id=all>Select entire group</button><button id=none>Clear selection</button><span id=selected></span></nav>
+<p>Saving replaces prior drafts for all selected messages across pages. Nothing is applied to Gmail.</p>
+<nav><select id=decision aria-label="Draft action"><option value="">Clear draft</option><option>Keep</option><option>Archive</option><option>Archive-- Unsure</option><option>Delete</option></select><button id=save>Save draft</button><span id=error></span></nav></dialog>
+<script>
+const $=x=>document.getElementById(x), fmt=n=>n.toLocaleString(), size=n=>n>=2**30?(n/2**30).toFixed(2)+' GiB':n>=2**20?(n/2**20).toFixed(1)+' MiB':(n/1024).toFixed(1)+' KiB'
+function put(p,t,v){let x=document.createElement(t);x.textContent=v;p.append(x);return x}
+let data,full=[],rows=[],plan={},mode='senders',page=0,groups=[],current,chosen,sub=0,timer,exact=''
+let lane='regular'
+let sortKey='numSort',dir=-1,version='',hidden=new Set()
+const columns={senderSort:'Sender',numSort:'Messages',inboxSort:'Inbox',sizeSort:'Size ≈',dateSort:'Latest',draftSort:'Draft'}
+for(let k in columns)$(k).onclick=()=>{
+ dir=k===sortKey?-dir:k==='senderSort'||k==='draftSort'?1:-1;sortKey=k;refresh()
+}
+function install(result){
+ plan=result.plan;version=result.version;hidden=new Set(result.hidden)
+ $('undo').disabled=!result.undo
+ $('undo').textContent=result.undo?'Undo '+result.undo:'Undo'
+ $('locks').replaceChildren();$('locktitle').textContent='Never-delete senders · '+result.protected.length
+ for(let address of result.protected){
+  let box=put($('locks'),'nav','');put(box,'span',address)
+  put(box,'button','Remove protection').onclick=()=>protect(address,false)
+ }
+}
+async function change(body){
+ let result=await fetch('save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,version})})
+ if(!result.ok)throw Error('Change refused. Check the address or reload to see the latest draft.')
+ install(await result.json())
+}
+async function protect(address,enable){
+ if(!address)return
+ if(!confirm(enable?'Protect all conversations from '+address+' across this account folder? Matching drafts will be suspended.':'Remove protection for '+address+'? Suspended drafts may become active again.'))return
+ try{
+  await change({op:enable?'protect':'unprotect',address})
+  $('address').value='';scopeChange();$('notice').textContent='Sender protection updated'
+ }catch(e){$('notice').textContent=e.message}
+}
+$('add').onclick=()=>protect($('address').value.trim(),true)
+$('undo').onclick=async()=>{
+ try{await change({op:'undo'});stats();refresh();$('notice').textContent='Last draft change undone'}catch(e){$('notice').textContent=e.message}
+}
+$('hide').onchange=refresh
+const laneNames={regular:'Standard',subscribed:'SUBSCRIBED files',inbox:'Inbox files'}
+function switchLane(k){
+ if(k==='inbox'&&!$('optIn').checked)return
+ lane=k;mode='senders';$('hide').checked=true;scopeChange()
+}
+for(let key in laneNames)$(key).onclick=()=>switchLane(key)
+$('optIn').onchange=()=>{
+ $('inbox').disabled=!$('optIn').checked
+ if(lane==='inbox'&&!$('optIn').checked)switchLane('regular')
+}
+function scopeChange(){
+ let scope=$('scope').value
+ let pool=full.filter(r=>!hidden.has(r[0]))
+ let counts={regular:0,subscribed:0,inbox:0}
+ for(let r of pool)counts[r[9]]++
+ for(let key in counts){
+  $(key).textContent=laneNames[key]+' · '+fmt(counts[key])
+  $(key).className=key===lane?'on':''
+ }
+ let available=pool.filter(r=>r[9]===lane)
+ rows=available.filter(r=>scope==='include'||(scope==='only'?r[8]:!r[8]))
+ let count=available.filter(r=>r[8]).length
+ $('delta').textContent=fmt(count)+(count===1?' message':' messages')+' in Important threads in this queue'
+ const inv=data.inventory
+ $('inventory').textContent='Original File / media exclusion: '+fmt(inv.old_file_count||0)+' messages, including '+fmt(inv.related||0)+' related messages without a direct match. Entire scan: '+fmt(inv.direct||0)+' direct file matches.'
+ $('laneInfo').textContent=laneNames[lane]+' · '+fmt(rows.filter(r=>r[10]).length)+' with mailing-list headers · '+size(rows.reduce((n,r)=>n+r[4],0))+' total message size. List headers do not prove promotional content.'
+ $('exclusions').replaceChildren()
+ for(let [key,value] of [...Object.entries(data.excluded),['Never-delete sender',hidden.size],['Other queues',pool.length-available.length],['Importance setting',available.length-rows.length]])put($('exclusions'),'span',key+' · '+fmt(value))
+ $('label').length=1
+ let labels=new Set()
+ for(let r of rows)for(let label of r[6])labels.add(label)
+ for(let label of [...labels].sort())put($('label'),'option',label)
+ $('reset').click()
+ stats()
+}
+$('scope').onchange=scopeChange
+function stats(){
+ let n=0,d=0,b=0
+ for(let r of rows){if(plan[r[0]])n++;if(plan[r[0]]==='Delete'){d++;b+=r[4]}}
+ $('stats').replaceChildren()
+ for(let [label,v] of [['Messages scanned',fmt(data.total)],['Outside this view',fmt(data.total-rows.length)],['In this queue',fmt(rows.length)],['Drafted in scope',fmt(n)],['Delete in scope · '+fmt(d),size(b)]])put(put($('stats'),'article',label),'strong',v)
+}
+const marked=new Set()
+function markCount(){
+ $('batch').disabled=!marked.size
+ $('batch').textContent='Review checked senders · '+fmt(marked.size)
+}
+$('batch').onclick=()=>{
+ let list=groups.filter(g=>marked.has(g.s)).flatMap(g=>g.list)
+ if(list.length)openGroup({s:fmt(marked.size)+' checked senders',list})
+}
+function refresh(){
+ marked.clear();markCount()
+ page=0
+ const map=new Map(),query=$('query').value.trim().toLowerCase(),label=$('label').value,age=+$('age').value
+ let date=new Date(),day=date.getUTCDate()
+ date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()-age);date.setUTCDate(Math.min(day,new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate()))
+ const cutoff=date.toISOString().slice(0,10)
+ for(let r of rows){
+  let [i,dt,s,subject,b,inbox,labels,p]=r
+  if($('ai').value && data.scores[i]?.[0]!==$('ai').value)continue
+  if(($('signal').value==='yes'&&!r[10])||($('signal').value==='no'&&r[10]))continue
+  if((mode!=='planned'&&$('hide').checked&&plan[i])||(exact&&s!==exact)||(mode==='planned'&&!plan[i])||(age&&dt>=cutoff)||(label&&!labels.includes(label))||(query&&!r[11].includes(query)))continue
+  let domain=s.slice(s.lastIndexOf('@')+1),key=mode==='domains'?domain:mode==='senders'?s:JSON.stringify([s,p,mode==='planned'?plan[i]:''])
+  let g=map.get(key)
+  if(!g){g={s:mode==='domains'?domain:s,p,latest:dt,b:0,inbox:0,list:[],action:plan[i]||'—'};map.set(key,g)}
+  g.list.push(r);g.b+=b;g.inbox+=inbox;if(dt>g.latest)g.latest=dt
+  if((plan[i]||'—')!==g.action)g.action='Mixed'
+ }
+ groups=[...map.values()].filter(g=>g.list.length>=+$('min').value)
+ for(let k in columns)$(k).textContent=(k==='senderSort'&&mode==='domains'?'Domain':columns[k])+(k===sortKey?(dir===1?' ↑':' ↓'):'')
+ const get={senderSort:g=>g.s,numSort:g=>g.list.length,inboxSort:g=>g.inbox,sizeSort:g=>g.b,dateSort:g=>g.latest,draftSort:g=>g.action}[sortKey]
+ groups.sort((a,b)=>{let x=get(a),y=get(b);return dir*(x>y?1:x<y?-1:0)})
+ draw()
+}
+function draw(){
+ $('body').replaceChildren()
+ $('subject').textContent=['domains','senders'].includes(mode)?'Scope':'Subject pattern'
+ let i=page*30
+ $('count').textContent=(groups.length?fmt(i+1)+'–'+fmt(Math.min(i+30,groups.length))+' of ':'')+fmt(groups.length)+' results · '+fmt(groups.reduce((n,g)=>n+g.list.length,0))+' messages'
+ $('prev').disabled=!page;$('next').disabled=i+30>=groups.length
+ for(let g of groups.slice(i,i+30)){
+ let tr=put($('body'),'tr','')
+ for(let v of [g.s,mode==='domains'?fmt(new Set(g.list.map(r=>r[2])).size)+' senders':mode==='senders'?'All matching subjects':g.p,fmt(g.list.length),fmt(g.inbox),size(g.b),g.latest,g.action])put(tr,'td',v)
+ let cell=put(tr,'td','')
+ put(cell,'button',mode==='senders'||mode==='domains'?'Bulk review':'Review').onclick=()=>openGroup(g)
+ if(mode==='senders'){
+  let box=document.createElement('input')
+  box.type='checkbox';box.style.width='auto';box.checked=marked.has(g.s)
+  box.setAttribute('aria-label','Include '+g.s)
+  box.onchange=()=>{if(box.checked)marked.add(g.s);else marked.delete(g.s);markCount()}
+  tr.firstChild.prepend(box)
+  put(cell,'button','Groups').onclick=()=>{setmode('groups');exact=g.s;$('min').value=1;$('notice').textContent='Sender filter: '+g.s+' · Reset to clear';refresh()}
+  put(cell,'button','Protect').onclick=()=>protect(g.s,true)
+ }
+ }
+}
+function setmode(x){
+ $('hide').disabled=x==='planned';$('hide').parentElement.hidden=x==='planned';mode=x;exact='';$('notice').textContent='';$('min').value=x==='groups'&&$('scope').value!=='only'?2:1
+ for(let k of ['groups','senders','domains','planned'])$(k).className=k===mode?'on':''
+ refresh()
+}
+function openGroup(g){
+ current=g;chosen=new Set(g.list.map(r=>r[0]));sub=0;g.list.sort((a,b)=>b[1].localeCompare(a[1]))
+ $('who').textContent=g.s;$('pattern').textContent=mode==='domains'?'All matching senders and subjects in this exact domain':mode==='senders'?'All matching subjects from this sender':g.p;$('decision').value='Keep';$('error').textContent=''
+ examples();$('detail').showModal()
+}
+function selected(){
+ $('selected').textContent=fmt(chosen.size)+' selected across all pages';$('save').disabled=!chosen.size
+}
+function examples(){
+ $('examplebody').replaceChildren();let i=sub*25,n=current.list.length
+ $('range').textContent=(i+1)+'–'+Math.min(n,i+25)+' of '+fmt(n)
+ $('back').disabled=!sub;$('forward').disabled=i+25>=n
+ for(let r of current.list.slice(i,i+25)){
+ let tr=put($('examplebody'),'tr',''),box=put(put(tr,'td',''),'input','')
+ box.type='checkbox';box.checked=chosen.has(r[0]);box.onchange=()=>{if(box.checked)chosen.add(r[0]);else chosen.delete(r[0]);selected()}
+ for(let v of [r[1],r[3]+(r[8]?'  ·  [Important thread]':''),size(r[4]),plan[r[0]]||'—'])put(tr,'td',v)
+ if(data.scores[r[0]])put(tr.children[2],'small','Ollama · '+data.scores[r[0]].join(' · '))
+ put(tr.children[2],'small',r[2]+(r[10]?' · List header':'')+(r[9]==='regular'?'':' · File match')+(r[5]?' · Inbox':''))
+ }
+ $('examples').scrollTop=0;selected()
+}
+$('save').onclick=async()=>{
+ let ids=[...chosen],action=$('decision').value
+ $('save').disabled=true
+ try{
+ if(action==='Delete'&&!confirm('Save Delete drafts for '+fmt(ids.length)+' messages across all selected pages? No Gmail change in this dashboard.'))return
+ await change({ids,action,scope:$('scope').value,lane,optIn:$('optIn').checked})
+ $('detail').close();stats();refresh();$('notice').textContent='Saved locally · '+fmt(ids.length)+' messages'+(exact?' · Reset to clear sender filter':'')
+ }catch{$('error').textContent='Save failed. Check Konsole.'}finally{$('save').disabled=false}
+}
+$('close').onclick=()=>$('detail').close()
+$('all').onclick=()=>{chosen=new Set(current.list.map(r=>r[0]));examples()}
+$('none').onclick=()=>{chosen.clear();examples()}
+$('back').onclick=()=>{sub--;examples()};$('forward').onclick=()=>{sub++;examples()}
+$('next').onclick=()=>{page++;draw()};$('prev').onclick=()=>{page--;draw()}
+for(let k of ['groups','senders','domains','planned'])$(k).onclick=()=>setmode(k)
+for(let k of ['label','min','age','signal','ai'])$(k).onchange=refresh
+$('query').oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,240)}
+$('reset').onclick=()=>{for(let k of ['label','age','signal','ai'])$(k).selectedIndex=0;$('query').value='';sortKey='numSort';dir=-1;setmode(mode)}
+fetch('data').then(r=>r.json()).then(d=>{
+ $('optIn').checked=false;$('inbox').disabled=true;data=d;full=d.rows;install(d);$('account').textContent=d.account;$('info').textContent=d.summary
+ for(let r of full)r.push([r[2],r[3],...r[6]].join(' ').toLowerCase())
+ scopeChange()
+}).catch(()=>$('info').textContent='Could not load the report. Check Konsole and reload.')
+</script></html>

@@ -4,9 +4,9 @@ Project goal from the original README
 
 > GMAIL audit emails and delete old junk, protecting emails by sender, label, date, and attachments
 
-## Version 0.5
+## Scan, review and plan
 
-This release covers the audit stage only. Deletion and automated cleanup are future work.
+Start with the read-only 0.5 scanner. Review and protect messages locally. A separate experimental command can move explicitly selected mail to Gmail Trash.
 
 Read-only Gmail inventory for Linux with a local browser dashboard and optional Ollama label suggestions. The scanner can resume using a local SQLite cache. It uses custom labels and excludes protected threads from AI suggestions.
 
@@ -23,19 +23,54 @@ Run `python3 MailAudit-0.5.py --setup` for Google OAuth desktop client setup. Ke
 - Optionally append `--model qwen3:4b --sample 25` for suggestions using an installed local Ollama model. Eligible sender addresses, subjects and allowed label names go to the local server.
 - Run `python3 test_recovery.py` from the project directory with the Google authentication dependencies installed for synthetic recovery tests.
 
+## Review saved mail
+
+Run `python3 Review.py` after a scan. For the synthetic mailbox use
+`python3 Review.py --report ~/.local/share/mailaudit/demo/report.html`.
+The browser connects to a local server. Keep the terminal open and use one tab.
+
+1. Filter by age, custom label, importance, list headers or search text. Sort by message count or estimated storage.
+2. Check senders across pages and choose **Review checked senders**. Changing filters clears checks. You can also review one address, an exact domain or a normalized subject group.
+3. Inspect the original subjects. All matching rows across pages start selected. Uncheck exceptions and save a local draft. **Draft decisions** and **Undo** work across restarts. Undo can affect a different queue.
+4. Use **Protect** to suspend drafts for entire conversations involving that sender. Removing protection can reactivate those drafts.
+
+The Standard queue excludes starred, sent, draft, spam, trash, protected and file-bearing threads. The SUBSCRIBED queue shows directly matched files under that custom label. Enable the Inbox exception to see other directly matched inbox files. These two queues are for local review only. File detection can include inline images. Size estimates cover whole messages. Importance and age are display filters. Changing them leaves previously saved drafts intact.
+
+### Optional local classification
+
+With Ollama running and a local model installed, try `python3 Review.py --score qwen3:8b --limit 100`. Use `--limit 0` for all eligible rows. Rerunning resumes scoring for that report and model. The dashboard opens after scoring. Press Ctrl+C and run `python3 Review.py` to examine partial results. Use **Local suggestion** to filter and open a group to see reasons.
+
+This sends metadata (sender, subject, dates and list signal) to Ollama on loopback. It skips Important threads, nonstandard queues and protected senders. Suggestions can misclassify valuable records. They never create drafts. The optional scanner label suggestions are separate.
+
+## Optional Gmail Trash tool (experimental)
+
+The scanner and review dashboard cannot change Gmail. Only the separate runner requests Gmail modification access. This version uses its own report-specific drafts. It does not import plans from experimental builds.
+
+1. Download a complete Google Takeout Mail export, check that it opens and keep a separate copy. Close MailAudit dashboards. Avoid rescanning or changing labels during cleanup.
+2. Run `python3 Trash.py` for a local preview. Inspect the private JSON Lines file it prints. The plan includes **all saved Delete drafts** for the report regardless of current display filters. File threads, protected mail, conflicting drafts and ambiguous matches are excluded.
+3. To try up to ten pending checks, run `~/.local/share/mailaudit/venv/bin/python Trash.py --apply --limit 10 ~/Downloads/takeout*.zip`. Supply your actual ZIP, TGZ or MBOX paths. Confirm the displayed plan count and sign in to the matching account before the archive scan. The command can move real messages.
+4. Inspect Gmail Trash. Repeat without `--limit 10` to process the remaining items. The runner checks the live conversation, protected labels and Message-ID presence in the export. This cannot guarantee a complete backup. Gmail reads and moves are separate calls. A stopped run may have moved some messages.
+5. To untrash journaled moves for this account folder across runs, use `~/.local/share/mailaudit/venv/bin/python Trash.py --undo` and confirm. Original label and inbox states may differ. Keep the journal. Do not empty Trash. [Gmail automatically deletes messages in Trash after 30 days](https://support.google.com/mail/answer/7401).
+
+The runner paces requests and retries transient errors. Google sign-in is required on each run. [Gmail modification scope](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/trash) is broader than the operations used here. There is no permanent-delete request.
+
+## Tests
+
+Run `python3 test_workflow.py` for simulated scoring, protection, Takeout, Trash, resume, undo and pacing checks. Run `~/.local/share/mailaudit/venv/bin/python test_recovery.py` after launcher setup for the scanner recovery tests. Neither test uses real mail.
+
 ## Protected labels
 
 The default protected label is `FRIENDS & FAMILY`. It and its nested labels are locked in the browser checklist. If the default is missing, the audit still runs, but AI suggestions are disabled. Additional selections are stored locally. Protected conversations remain visible in inventory results.
 
 ## Privacy and limitations
 
-The Gmail permission is read-only. The program cannot delete or archive messages. Its index is not a mailbox backup. It stores unencrypted sensitive metadata and reports under `~/.local/share/mailaudit/`. Never commit credentials, mailbox exports, logs, caches or reports. The Git ignore list allows only the project files by default.
+The scanner uses read-only access. Its index is not a mailbox backup. MailAudit stores unencrypted sensitive metadata, plans, journals and reports under `~/.local/share/mailaudit/`. Never commit credentials, mailbox exports, logs, caches or reports. The Git ignore list allows only the project files by default.
 
 Cached labels may be stale. Attachment detection is approximate. An isolated HTTP 400 can be deferred and retried. Review incomplete scan notices before interpreting totals. No automatic restart after logout or reboot.
 
 ## Roadmap
 
-These are proposals for future releases. Version 0.5 does not access contacts or change Gmail.
+These are proposals for future releases. MailAudit does not access contacts.
 
 ### Protect mail from contacts
 
@@ -51,7 +86,7 @@ These are proposals for future releases. Version 0.5 does not access contacts or
 - **Rule preview.** Show which rule wins when protections overlap. Include examples of messages affected by a proposed change before saving it.
 - **Offline review.** Support local mailbox exports for people who prefer to audit their mail without creating a Google developer project.
 - **Privacy and accessibility.** Add redacted diagnostics for bug reports, keyboard navigation and screen reader testing.
-- **Before enabling mailbox changes.** Verify backups, recheck live protections, show an exact action preview and require explicit approval. Skip any message whose protection status cannot be verified.
+- **Backup verification.** Add a restore rehearsal and content verification beyond Message-ID matching.
 
 ## License
 
