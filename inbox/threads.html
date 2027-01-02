@@ -1,0 +1,100 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MailAudit · Conversations</title>
+<style>
+body{font:15px/1.48 system-ui;color:#183934;background:#f5f7f4;margin:2% auto;width:95%;max-width:1520px}
+header,nav,section,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:9px 0}header,footer{justify-content:space-between}header{letter-spacing:.08em}h1{margin-bottom:0}
+article,input,button,select{font:inherit;color:inherit;padding:8px 11px;border:1px solid #c8d6d1;border-radius:8px;background:white;max-width:100%}button,summary,input[type=checkbox]{cursor:pointer}button:hover{border-color:#087866}button:disabled{opacity:.5}button.main,th{background:#163e38;color:white}button.danger{color:#972b25;border-color:#cc968d}input[type=checkbox]{width:18px;height:18px;accent-color:#00675a}#q{flex:1;min-width:170px}article{flex:1;min-width:110px}article b{font-size:23px;display:block}
+#bar{position:sticky;top:0;background:#f5f7f4;padding:2px 0;z-index:1}#table{overflow:auto}table{border-collapse:collapse;width:100%;background:white}td,th{padding:11px;text-align:left;vertical-align:top;border-bottom:1px solid #dce4e0;overflow-wrap:anywhere}td:nth-child(2){min-width:235px}td:nth-child(3){min-width:115px}td:last-child{width:265px}small{display:block;color:#46625e;margin-top:4px}td button,td select{padding:4px 7px;margin:2px}select{max-width:205px}tr.Trash{background:#ffe5e1}tr.File{background:#dcf3e6}tr.Lock{background:#e7ebea}tr.picked{box-shadow:inset 4px 0 #078877}#status{font-weight:bold}summary{font-weight:600}details div{border-top:1px solid #cddbd5;padding:5px}footer{padding:15px 0}#counts{flex:1}button[aria-pressed=true]{background:#164d42;color:white}button.danger[aria-pressed=true]{background:#972b25}
+#tabs button[aria-pressed=true]{background:#17483e;color:white}#tabs{gap:6px}#tabs button{border-radius:18px;padding:6px 13px}tr.Review{background:#fff8df}tr.Lock{background:#e9edec}tr.File{background:#dff4e7}tr.Trash{background:#ffe6e2}#counts{font-size:14px}#status{font-size:14px}
+</style>
+<header><b>MAILAUDIT / INBOX 8.2</b><span id="who"></span><b>LOCAL REVIEW</b></header>
+<h1>Inbox review</h1><div id="stamp"></div>
+<section id="cards"></section>
+<p><b>Starred or Important anywhere in a thread leaves it untouched.</b> Existing labels stay intact. Green marks read and archives. Red moves all active messages to Trash, including sent replies. Yellow stays in the Inbox. Checkboxes are for bulk edits only.</p>
+<nav id="tabs"></nav>
+<div id="bar">
+<nav><input id="q" placeholder="Search sender, subject, label or reason" type="search"><select id="filter"><option>All types</option><option>Editable</option><option>Suggested Trash</option><option>Suggested File</option><option>You sent mail</option><option>Already labeled</option><option>Locked</option><option>Trash plan</option><option>File plan</option><option>Review</option><option>Checked</option><option>One sender, no reply</option><option>Multiple senders</option><option>Starred</option><option>Important</option><option>Unlabeled</option><option>Sent in Trash plan</option><option>Approved phrases</option></select>
+<select id="group"><option>No grouping</option><option>By sender</option><option>By subject</option></select><select id="key" hidden></select>
+<select id="size"><option>50</option><option selected>100</option><option>200</option><option>500</option></select> per page</nav>
+<nav><button id="all">Check all matching</button><button id="clear">Clear checks</button><b id="checked"></b><select id="label" aria-label="Bulk label"></select><button id="file">File checked</button><button class="danger" id="trash">Trash checked</button><button id="suggest">Restore defaults</button><button id="hold">Leave in Inbox</button></nav>
+<nav><button class="main" id="save">Save plan</button><span id="status"></span><span id="counts"></span><button id="prev">Previous</button><button id="next">Next</button></nav></div>
+<div id="table"><table><thead><tr><th><input type="checkbox" id="pageCheck" title="Check this page"></th><th>Conversation</th><th>Scope</th><th>Suggestion / protection</th><th>Decision</th></tr></thead><tbody id="list"></tbody></table></div>
+<footer><button id="back">Previous page</button><span id="bottom"></span><button id="forward">Next page</button></footer>
+<script>
+const [snap,edits,version,approved]=DATA_HERE,$=id=>document.getElementById(id),num=n=>n.toLocaleString(),add=(p,t,v)=>{let e=document.createElement(t);e.textContent=v;p.append(e);return e};
+const rows=snap.rows.sort((a,b)=>b.date.localeCompare(a.date)),checked=new Set(),labels=Object.keys(snap.choices).sort();
+let tab=0;let rev=version,busy=false,dirty=false,ready=approved,page=0,visible=[],matches=[],failed=false;
+const choice=r=>edits[r.id]?.[0]||'Review';
+for(let r of rows){
+ let live=r.members.filter(m=>!m.labels.includes('TRASH'));r.n=live.length;r.sent=live.filter(m=>m.labels.includes('SENT')).length;r.inbox=live.filter(m=>m.labels.includes('INBOX')).length;
+ r.people=new Set(live.map(m=>m.addr).filter(Boolean)).size;
+ r.topic=r.subject.replace(/^(?:(?:re|fw|fwd)\s*:\s*)+/i,'').trim().toLowerCase();
+ r.text=[r.why,...r.labels,...r.members.flatMap(m=>[m.sub,m.addr])].join(' ').toLowerCase();
+}
+$('who').textContent=snap.account;$('stamp').textContent='Snapshot · '+snap.stamp+' · '+num(rows.reduce((a,r)=>a+r.inbox,0))+' Inbox messages';
+function options(e,v){for(let k of labels)e.add(new Option(k,k));if(labels.includes(v))e.value=v}
+options($('label'),'INFO');
+function scope(rs){return num(rs.length)+' conversations · '+num(rs.reduce((a,r)=>a+r.n,0))+' messages · '+num(rs.reduce((a,r)=>a+r.sent,0))+' sent'}
+function status(){$('save').disabled=failed||busy;$('status').textContent=failed?'Save failed. Reload before applying.':busy?'Saving…':ready?'Plan saved · Gmail unchanged':'Defaults included · Save plan before applying'}
+async function persist(final=false){
+ if(busy||failed)return;busy=true;status();document.body.inert=true;
+ try{let res=await fetch(location.href,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([rev,edits,final])});if(!res.ok)throw Error();rev=await res.json();ready=final}
+ catch{failed=true}finally{busy=false;document.body.inert=false;status()}
+}
+function set(r,a,l){if(r.labels.length&&a==='File')l='';if(r.hard.length||a==='Trash'&&r.soft.length||a==='File'&&!l&&!r.labels.length)return;
+ if(a==='Review')delete edits[r.id];else edits[r.id]=[a,a==='File'?l:'']}
+function one(r,a,l){set(r,a,l);persist();render()}
+function checkcount(){$('checked').textContent=num(checked.size)+' checked'}
+const tabs=['All','Conversations','Single messages','Trash','File','Protected','Review'];
+function belongs(r,i){return [true,r.n>=2,r.n===1,choice(r)==='Trash',choice(r)==='File',r.hard.length>0,!r.hard.length&&choice(r)==='Review'][i]}
+function render(){
+ $('tabs').replaceChildren();
+ tabs.forEach((title,i)=>{let b=add($('tabs'),'button',title+' · '+num(rows.filter(r=>belongs(r,i)).length));b.setAttribute('aria-pressed',i===tab);b.onclick=()=>{tab=i;page=0;$('filter').selectedIndex=0;$('q').value='';$('group').selectedIndex=0;$('key').value='';render()}});
+
+ let q=$('q').value.toLowerCase().trim(),f=$('filter').selectedIndex,g=$('group').selectedIndex;
+ $('cards').replaceChildren();
+ for(let [k,n] of [['Total threads',rows.length],['Locked',rows.filter(r=>r.hard.length).length],['Already labeled',rows.filter(r=>!r.hard.length&&r.soft.length).length],['File plan',rows.filter(r=>choice(r)==='File').length],['Trash plan',rows.filter(r=>choice(r)==='Trash').length],['Sent in Trash plan',rows.reduce((n,r)=>n+(choice(r)==='Trash'?r.sent:0),0)]])add(add($('cards'),'article',k),'b',num(n));
+ matches=rows.filter(r=>belongs(r,tab)&&r.text.includes(q)&&[true,!r.hard.length,r.suggest==='Trash',r.suggest==='File',r.sent,!r.hard.length&&r.soft.length,r.hard.length,choice(r)==='Trash',choice(r)==='File',choice(r)==='Review'&&!r.hard.length,checked.has(r.id),r.n>1&&r.people===1&&!r.sent,r.people>1,r.hard.includes('Starred'),r.hard.includes('Important'),!r.labels.length,r.sent&&choice(r)==='Trash',r.why.startsWith('Approved phrase ·')][f]);
+ $('key').hidden=!g;
+ if(g){let val=$('key').value,counts=new Map(),key=r=>g===1?r.sender:r.topic;
+ for(let r of matches)counts.set(key(r),(counts.get(key(r))||0)+1);
+ $('key').replaceChildren(new Option('All groups',''));for(let [v,n] of [...counts].sort((a,b)=>b[1]-a[1]))$('key').add(new Option(v+' ('+n+')',v));
+ if(val&&counts.has(val)){$('key').value=val;matches=matches.filter(r=>key(r)===val)}else matches.sort((a,b)=>counts.get(key(b))-counts.get(key(a))||key(a).localeCompare(key(b)))}
+ let limit=+$('size').value,pages=Math.max(1,Math.ceil(matches.length/limit));page=Math.min(page,pages-1);
+ visible=matches.slice(page*limit,(page+1)*limit);$('counts').textContent=$('bottom').textContent=num(matches.length)+' results · '+(page+1)+' / '+pages;
+ $('back').disabled=$('prev').disabled=!page;$('next').disabled=$('forward').disabled=page+1>=pages;
+ $('list').replaceChildren();checkcount();status();
+ let avail=visible.filter(r=>!r.hard.length);
+ $('pageCheck').checked=avail.length>0&&avail.every(r=>checked.has(r.id));
+ for(let r of visible){
+ let tr=add($('list'),'tr','');tr.className=(r.hard.length?'Lock':choice(r))+(checked.has(r.id)?' picked':'');
+ let box=add(add(tr,'td',''),'input','');box.type='checkbox';box.checked=checked.has(r.id);box.disabled=!!r.hard.length;
+ box.onchange=()=>{if(box.checked)checked.add(r.id);else checked.delete(r.id);tr.classList.toggle('picked',box.checked);checkcount();$('pageCheck').checked=avail.every(x=>checked.has(x.id));if(f===10)render()};
+ let c=add(tr,'td',''),d=add(c,'details','');add(d,'summary',r.subject);add(c,'small',r.sender+' · '+r.date);add(c,'small',r.labels.join(', '));
+ d.ontoggle=()=>{if(d.open&&d.children.length===1)for(let m of r.members)add(d,'div',m.date+' · '+m.addr+' · '+m.sub+' · '+m.labels.filter(x=>['TRASH','SENT','SPAM','DRAFT','INBOX','STARRED','IMPORTANT'].includes(x)).join(', '))};
+ c=add(tr,'td',r.n+' messages');add(c,'small',r.inbox+' Inbox · '+r.people+' sender'+(r.people===1?'':'s'));if(r.sent)add(c,'b',r.n>1?'You replied · '+r.sent+' sent':'Sent by you');if(r.members.length>r.n)add(c,'small',(r.members.length-r.n)+' already in Trash');
+ c=add(tr,'td',r.hard.length?'🔒 Locked':r.soft.length?'Archive':r.suggest);add(c,'small',r.why);
+ c=add(tr,'td','');if(r.hard.length){c.textContent='Unchanged';continue}
+ if(r.labels.length){
+   for(let a of ['File','Review']){let b=add(c,'button',a==='File'?'Archive':'Review');b.setAttribute('aria-pressed',a===choice(r));b.onclick=()=>one(r,a,'')}
+   add(c,'small','Keep current labels');continue
+ }
+ let sel=add(c,'select','');options(sel,edits[r.id]?.[1]||r.label);sel.onchange=()=>one(r,'File',sel.value);
+ add(c,'br','');for(let a of ['File','Trash','Review']){if(a==='Trash'&&r.soft.length)continue;let b=add(c,'button',a);b.setAttribute('aria-pressed',a===choice(r));if(a==='Trash')b.className='danger';b.onclick=()=>one(r,a,sel.value)}
+ }
+}
+function bulk(a){
+ let list=rows.filter(r=>checked.has(r.id)),changes=list.map(r=>[r,a==='suggest'?r.suggest:a,a==='suggest'?r.label:$('label').value]).filter(([r,b,l])=>!(b==='Trash'&&r.soft.length)&&!(b==='File'&&!r.labels.length&&!labels.includes(l)));
+ if(!changes.length){alert('No applicable checked conversations.');return}
+ let trash=changes.filter(x=>x[1]==='Trash').map(x=>x[0]);
+ if(!confirm('Change local decisions across all checked pages?\n'+scope(changes.map(x=>x[0]))+'\nTrash · '+scope(trash)+'\nSkipped · '+(list.length-changes.length)))return;
+ for(let [r,b,l] of changes)set(r,b,l);checked.clear();persist();render()
+}
+$('all').onclick=()=>{checked.clear();for(let r of matches)if(!r.hard.length)checked.add(r.id);render()};$('clear').onclick=()=>{checked.clear();render()};
+$('pageCheck').onchange=()=>{for(let r of visible)if(!r.hard.length){if($('pageCheck').checked)checked.add(r.id);else checked.delete(r.id)}render()};
+$('file').onclick=()=>bulk('File');$('trash').onclick=()=>bulk('Trash');$('suggest').onclick=()=>bulk('suggest');$('hold').onclick=()=>bulk('Review');
+$('save').onclick=()=>{if(confirm('Save ALL planned actions across every page and filter, including unchecked rows?\nFile · '+scope(rows.filter(r=>choice(r)==='File'))+'\nTrash · '+scope(rows.filter(r=>choice(r)==='Trash'))+'\nSent replies are included. Gmail stays unchanged until applied.'))persist(true)};
+for(let id of ['filter','group','key','q','size'])$(id).oninput=()=>{if(id==='group')$('key').value='';page=0;render()};
+for(let id of ['prev','next','back','forward'])$(id).onclick=()=>{page+=['back','prev'].includes(id)?-1:1;render();$('bar').scrollIntoView()};
+window.onbeforeunload=e=>{if(busy||failed){e.preventDefault();e.returnValue=true}};render()
+</script>

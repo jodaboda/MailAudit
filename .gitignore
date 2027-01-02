@@ -11,3 +11,17 @@
 !Trash.py
 !scoring.py
 !test_workflow.py
+!inbox/
+!inbox/Files.py
+!inbox/README.txt
+!inbox/Run.sh
+!inbox/cleanup-rules.json
+!inbox/deposits.py
+!inbox/discover.html
+!inbox/discovery.py
+!inbox/live_trash.py
+!inbox/rules.py
+!inbox/test_discovery.py
+!inbox/test_live.py
+!inbox/test_threads.py
+!inbox/threads.html

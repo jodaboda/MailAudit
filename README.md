@@ -23,6 +23,16 @@ Run `python3 MailAudit-0.5.py --setup` for Google OAuth desktop client setup. Ke
 - Optionally append `--model qwen3:4b --sample 25` for suggestions using an installed local Ollama model. Eligible sender addresses, subjects and allowed label names go to the local server.
 - Run `python3 test_recovery.py` from the project directory with the Google authentication dependencies installed for synthetic recovery tests.
 
+## Inbox 8.2 and live Trash discovery (experimental)
+
+After running the scanner above, stop other dashboards with Ctrl+C. From the repository root run `bash inbox/Run.sh --discover`. Sign in to the matching Gmail account. Two consecutive listings must agree on the current Trash message IDs, including manual moves. Missing sender and subject headers are cached locally. A full 0.5 inventory gives better comparison counts. A partial inventory can overstate the share in Trash. Approval saves phrase rules locally.
+
+Run `bash inbox/Run.sh --rescan` for a fresh read-only Inbox review. This resets the Inbox plan. Use `--resume` after an interruption or omit flags to reopen a completed review. Each row represents a whole conversation. This workflow is independent of the Review.py drafts and requires no Ollama model.
+
+**Read the [Inbox guide](inbox/README.txt) before applying changes.** Suggested Trash and File actions are preselected across all pages. A confirmed Inbox Trash plan can move archived messages and sent replies without checking a Takeout backup. Filing marks mail read and removes it from the Inbox. Back up first. Undo is best effort.
+
+Run `python3 -m unittest discover -s inbox` to exercise the Inbox workflow with simulated Gmail responses.
+
 ## Review saved mail
 
 Run `python3 Review.py` after a scan. For the synthetic mailbox use

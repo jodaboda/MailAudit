@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MailAudit · Phrase discovery</title>
+<style>
+body{margin:3% auto;width:95%;max-width:1390px;background:#f6f7f4;font:15px/1.45 system-ui;color:#173e39}header,nav,section,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}header,footer{justify-content:space-between}header{letter-spacing:.08em}h1{margin-bottom:0}article,input,button,select{background:white;border-radius:8px;border:1px solid #c9d8d3;padding:9px 13px;color:inherit;font:inherit}article{flex:1;min-width:125px}article b{display:block;font-size:24px}nav{position:sticky;top:0;background:#f6f7f4;padding:12px 0}input{flex:1}button,summary{cursor:pointer}button:disabled{opacity:.4}table{border-collapse:collapse;background:white;width:100%}td,th{text-align:left;padding:11px;border-bottom:1px solid #dbe5df;vertical-align:top;overflow-wrap:anywhere}td:first-child{min-width:230px;width:34%}th,.yes{background:#16443e;color:white}summary{font-weight:650}details p,small{font-size:13px;display:block;color:#486961}tr.ok{background:#def4e7}tr.warn{background:#fff4d8}td select{max-width:190px;margin-right:5px}#table{overflow:auto}#note{font-weight:bold}#mine div{padding:6px}#mine button{margin-left:10px}#mine{margin-bottom:10px}
+</style>
+<header><b>MAILAUDIT / 8.2</b><span id="owner"></span><b>READ-ONLY GMAIL SCAN</b></header>
+<h1>Subject phrase discovery</h1>
+<p id="verified"></p><section id="cards"></section>
+<p>Expand a phrase to compare examples. <b>In Trash</b> counts messages in the verified Trash snapshot, including manual moves. <b>Kept</b> counts recorded Keep or Archive decisions. <b>Other</b> is cached mail without either outcome, excluding sent, drafts, spam and trash. Share is Trash ÷ all three columns. It measures history, not accuracy.</p>
+<p id="stamp"></p>
+<p>Approving a rule saves it locally for the next scan. Only one-way mail at least seven days old qualifies. Labeled, starred and important threads are excluded. Review the resulting Trash plan before applying.</p>
+<details id="mine"><summary id="saved"></summary><div id="rules"></div></details>
+<nav><input id="q" type="search" placeholder="Find phrase or example sender"><select id="filter"><option>All suggestions</option><option>Inbox matches</option><option>No known keeps</option><option>Multiple senders</option><option>Known keeps</option></select><select id="sort"><option>Best matches</option><option>Most in Inbox</option><option>Most in Trash</option><option>Highest share</option></select><span id="count"></span><button id="prev">Previous</button><button id="next">Next</button></nav>
+<p id="note" role="status"></p>
+<div id="table"><table><thead><tr><th>Phrase and examples</th><th>In Trash</th><th>Kept</th><th>Other</th><th>Share</th><th>Inbox</th><th>Senders</th><th>Rule scope</th></tr></thead><tbody id="list"></tbody></table></div>
+<footer><button id="prev2">Previous page</button><span id="bottom"></span><button id="next2">Next page</button></footer>
+<script>
+const report=DATA_HERE,$=id=>document.getElementById(id),num=n=>n.toLocaleString(),add=(p,t,v)=>{const x=document.createElement(t);x.textContent=v;p.append(x);return x};
+let page=0;
+$('owner').textContent=report.account;
+$('verified').textContent='Trash verified · '+report.verified+' · '+num(report.fetched)+' headers fetched. Outside original journal includes manual moves and later automated runs. Current Trash takes priority over earlier Keep decisions.';
+$('stamp').textContent=report.stamp?'Inbox counts are editable, unlabeled threads matching any incoming Inbox subject as of '+report.stamp+'. Age and other checks may reduce the final count. Senders counts distinct addresses in Trash.':'No Inbox 8 snapshot yet. Inbox counts are unavailable until the next scan.';
+const ratio=r=>r[1]/(r[1]+r[2]+r[3]);
+async function change(p,s,on){
+ document.body.inert=true;
+ try{
+ let result=await fetch(location.href,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([p,s,on])});
+ if(!result.ok)throw Error();report.saved=await result.json();
+ $('note').textContent=(on?'Approved · ':'Removed · ')+p+' · '+(s||'All senders');render()
+ }catch{$('note').textContent='Save failed. Reload to verify.'}finally{document.body.inert=false}
+}
+function render(){
+ $('cards').replaceChildren();
+ for(let [label,v] of [['Gmail Trash',report.moved],['Outside original journal',report.outside],['With subjects',report.usable],['Ranked phrases',report.rows.length],['Prior keeps in Trash',report.conflicts],['Approved rules',report.saved.length]])add(add($('cards'),'article',label),'b',num(v));
+ $('saved').textContent='Manage approved rules ('+report.saved.length+')';$('rules').replaceChildren();
+ for(let [p,s] of report.saved){let d=add($('rules'),'div',p+' · '+(s||'All senders'));add(d,'button','Remove').onclick=()=>change(p,s,false)}
+ let q=$('q').value.toLowerCase().trim(),f=$('filter').selectedIndex,sort=$('sort').selectedIndex;
+ let rows=report.rows.filter(r=>(!q||r[0].includes(q)||r[7].flat().some(e=>e[0].includes(q)))&&[true,r[4],!r[2],r[5]>1,r[2]][f]);
+ if(sort)rows.sort((a,b)=>[0,b[4]-a[4],b[1]-a[1],ratio(b)-ratio(a)][sort]);
+ let pages=Math.max(1,Math.ceil(rows.length/50));page=Math.min(page,pages-1);
+ $('count').textContent=$('bottom').textContent=num(rows.length)+' results · '+(page+1)+' / '+pages;
+ $('prev').disabled=$('prev2').disabled=!page;$('next').disabled=$('next2').disabled=page+1>=pages;
+ $('list').replaceChildren();
+ if(!report.rows.length)$('note').textContent='No repeated patterns found. At least three current Trash messages must share a phrase.';
+ for(let r of rows.slice(page*50,page*50+50)){
+ let [p,n,k,u,live,senders,domain,examples,current]=r;
+ let row=add($('list'),'tr','');if(k)row.className='warn';
+ let d=add(add(row,'td',''),'details','');add(d,'summary',p);
+ [...examples,current].forEach((part,i)=>{if(part.length){add(d,'b',['In Trash','Kept','Other','Inbox sample'][i]);for(let [a,s] of part)add(d,'p',a+' · '+s)}});
+ for(let v of [num(n),num(k),num(u),(100*ratio(r)).toFixed(1)+'%',report.stamp?num(live):'—',num(senders)])add(row,'td',v);
+ let c=add(row,'td',''),sel=add(c,'select','');if(domain)sel.add(new Option(domain,domain));sel.add(new Option('All senders',''));
+ let existing=report.saved.find(x=>x[0]===p);if(existing)sel.value=existing[1];
+ let button=add(c,'button','');function sync(){let on=report.saved.some(x=>x[0]===p&&x[1]===sel.value);button.textContent=on?'Remove':'Approve';button.className=on?'':'yes';row.className=on?'ok':k?'warn':'';
+ button.onclick=()=>change(p,sel.value,!on)}sel.onchange=sync;sync()
+ }
+}
+for(let id of ['q','filter','sort'])$(id).oninput=()=>{page=0;render()};
+for(let id of ['prev','prev2','next','next2'])$(id).onclick=()=>{page+=id.startsWith('prev')?-1:1;render();window.scrollTo(0,0)};
+render()
+</script>

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "minimum_age_days": 7,
+  "subject_contains": [
+    "price alert",
+    "someone you know",
+    "account auto reload successful",
+    "your two factor settings have been changed",
+    "automatically updated",
+    "has been changed",
+    "is now available",
+    "verify your",
+    "have been updated",
+    "sign in code",
+    "information you requested",
+    "change confirmation",
+    "expiring soon",
+    "account statement",
+    "session summary",
+    "reset your password",
+    "correspondence is now available",
+    "new message from",
+    "sent a message",
+    "message alert",
+    "home search",
+    "private message",
+    "terms of service",
+    "departure gate change",
+    "delayed",
+    "bill is ready"
+  ]
+}
